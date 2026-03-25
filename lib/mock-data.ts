@@ -1,4 +1,4 @@
-export interface Robot {
+export interface Boat {
   id: string
   name: string
   status: 'online' | 'offline' | 'warning'
@@ -18,7 +18,7 @@ export interface Victim {
   priorityScore: number
   status: 'Detected' | 'En Route' | 'Rescued' | 'Critical'
   detectedAt: string
-  assignedRobot?: string
+  assignedBoat?: string
 }
 
 export interface Alert {
@@ -27,7 +27,7 @@ export interface Alert {
   message: string
   severity: 'critical' | 'warning' | 'info'
   timestamp: string
-  robotId?: string
+  boatId?: string
 }
 
 export interface SystemMetrics {
@@ -38,13 +38,13 @@ export interface SystemMetrics {
   communicationSignal: number
 }
 
-export const robots: Robot[] = [
+export const boats: Boat[] = [
   {
     id: 'R1',
-    name: 'AmphiBot Alpha',
+    name: 'Boat Alpha',
     status: 'online',
     battery: 87,
-    location: { lat: 14.6020, lng: 120.9810 },
+    location: { lat: 5.4160, lng: 100.3250 },
     mode: 'Auto',
     missionStatus: 'Active',
     speed: 2.5,
@@ -52,10 +52,10 @@ export const robots: Robot[] = [
   },
   {
     id: 'R2',
-    name: 'AmphiBot Beta',
+    name: 'Boat Beta',
     status: 'online',
     battery: 64,
-    location: { lat: 14.5970, lng: 120.9880 },
+    location: { lat: 5.4110, lng: 100.3320 },
     mode: 'Auto',
     missionStatus: 'Active',
     speed: 1.8,
@@ -63,10 +63,10 @@ export const robots: Robot[] = [
   },
   {
     id: 'R3',
-    name: 'AmphiBot Gamma',
+    name: 'Boat Gamma',
     status: 'warning',
     battery: 23,
-    location: { lat: 14.5940, lng: 120.9830 },
+    location: { lat: 5.4080, lng: 100.3270 },
     mode: 'Manual',
     missionStatus: 'Returning',
     speed: 0.5,
@@ -74,10 +74,10 @@ export const robots: Robot[] = [
   },
   {
     id: 'R4',
-    name: 'AmphiBot Delta',
+    name: 'Boat Delta',
     status: 'offline',
     battery: 5,
-    location: { lat: 14.6005, lng: 120.9900 },
+    location: { lat: 5.4145, lng: 100.3340 },
     mode: 'Auto',
     missionStatus: 'Charging',
     speed: 0,
@@ -88,17 +88,17 @@ export const robots: Robot[] = [
 export const victims: Victim[] = [
   {
     id: 'V1',
-    location: { lat: 14.6035, lng: 120.9825 },
+    location: { lat: 5.4175, lng: 100.3265 },
     detectionConfidence: 94,
     waterDepth: 1.2,
     priorityScore: 92,
     status: 'En Route',
     detectedAt: '5 min ago',
-    assignedRobot: 'R1'
+    assignedBoat: 'R1'
   },
   {
     id: 'V2',
-    location: { lat: 14.5955, lng: 120.9865 },
+    location: { lat: 5.4095, lng: 100.3305 },
     detectionConfidence: 87,
     waterDepth: 0.8,
     priorityScore: 78,
@@ -107,17 +107,17 @@ export const victims: Victim[] = [
   },
   {
     id: 'V3',
-    location: { lat: 14.5985, lng: 120.9795 },
+    location: { lat: 5.4125, lng: 100.3235 },
     detectionConfidence: 98,
     waterDepth: 1.8,
     priorityScore: 95,
     status: 'Critical',
     detectedAt: '2 min ago',
-    assignedRobot: 'R2'
+    assignedBoat: 'R2'
   },
   {
     id: 'V4',
-    location: { lat: 14.6010, lng: 120.9870 },
+    location: { lat: 5.4150, lng: 100.3310 },
     detectionConfidence: 76,
     waterDepth: 0.5,
     priorityScore: 45,
@@ -133,7 +133,7 @@ export const alerts: Alert[] = [
     message: 'Critical victim detected in Sector 7',
     severity: 'critical',
     timestamp: '2 min ago',
-    robotId: 'R2'
+    boatId: 'R2'
   },
   {
     id: 'A2',
@@ -141,7 +141,7 @@ export const alerts: Alert[] = [
     message: 'R3 battery critically low (23%)',
     severity: 'warning',
     timestamp: '5 min ago',
-    robotId: 'R3'
+    boatId: 'R3'
   },
   {
     id: 'A3',
@@ -149,7 +149,7 @@ export const alerts: Alert[] = [
     message: 'Communication degraded with R4',
     severity: 'critical',
     timestamp: '12 min ago',
-    robotId: 'R4'
+    boatId: 'R4'
   },
   {
     id: 'A4',
@@ -157,7 +157,7 @@ export const alerts: Alert[] = [
     message: 'Obstacle detected - R1 rerouting',
     severity: 'info',
     timestamp: '15 min ago',
-    robotId: 'R1'
+    boatId: 'R1'
   },
   {
     id: 'A5',
@@ -199,21 +199,21 @@ export const floodGrowthData = [
 export const aiDecisionLog = [
   {
     id: 1,
-    robot: 'R2',
+    boat: 'R2',
     action: 'Rerouted to Sector 7',
     reason: 'Flood current increased by 40% in original path. Victim V3 has higher priority score (95).',
     timestamp: '2 min ago'
   },
   {
     id: 2,
-    robot: 'R1',
+    boat: 'R1',
     action: 'Speed reduced to 1.5 m/s',
     reason: 'Debris detected ahead. Adjusting velocity for safe navigation.',
     timestamp: '8 min ago'
   },
   {
     id: 3,
-    robot: 'R3',
+    boat: 'R3',
     action: 'Returning to base',
     reason: 'Battery level critical (23%). Nearest charging station at base.',
     timestamp: '10 min ago'

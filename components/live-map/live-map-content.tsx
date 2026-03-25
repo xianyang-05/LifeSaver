@@ -1,16 +1,17 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Play, Pause, Home, Gamepad2, Battery, Navigation, AlertTriangle, User, Droplets, MapPin, Radio, Target, X, Check } from 'lucide-react'
+import { Play, Pause, Home, Gamepad2, Battery, Navigation, AlertTriangle, User, Droplets, MapPin, Radio, Target, X, Check, Eye, Cpu, Signal } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
-import { robots as initialRobots, victims as initialVictims, type Robot, type Victim } from '@/lib/mock-data'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { boats as initialBoats, victims as initialVictims, type Boat, type Victim } from '@/lib/mock-data'
 import dynamic from 'next/dynamic'
 
 // Dynamically import the map to avoid SSR issues with Leaflet
-const MapComponent = dynamic(() => import('./map-component'), {
+const MapComponent = dynamic(() => import('@/components/dashboard/mini-map-component'), {
   ssr: false,
   loading: () => (
     <div className="h-full w-full flex items-center justify-center bg-secondary/30 rounded-xl">
@@ -20,33 +21,34 @@ const MapComponent = dynamic(() => import('./map-component'), {
 })
 
 export function LiveMapContent() {
-  const [robots, setRobots] = useState<Robot[]>(initialRobots)
+  const [boats, setBoats] = useState<Boat[]>(initialBoats)
   const [victims, setVictims] = useState<Victim[]>(initialVictims)
   const [missionStatus, setMissionStatus] = useState<'running' | 'paused' | 'stopped'>('running')
   const [manualOverride, setManualOverride] = useState(false)
-  const [selectedRobot, setSelectedRobot] = useState<string | null>(null)
+  const [selectedBoat, setSelectedBoat] = useState<string | null>(null)
   const [selectedVictim, setSelectedVictim] = useState<string | null>(null)
   const [notification, setNotification] = useState<string | null>(null)
+  const [detailsBoat, setDetailsBoat] = useState<string | null>(null)
 
-  // Simulate robot movement when mission is running
+  // Simulate boat movement when mission is running
   useEffect(() => {
     if (missionStatus !== 'running' || manualOverride) return
 
     const interval = setInterval(() => {
-      setRobots(prev => prev.map(robot => {
-        if (robot.status === 'offline' || robot.missionStatus === 'Charging') return robot
+      setBoats(prev => prev.map(boat => {
+        if (boat.status === 'offline' || boat.missionStatus === 'Charging') return boat
         
         // Simulate small movement
         const latChange = (Math.random() - 0.5) * 0.0005
         const lngChange = (Math.random() - 0.5) * 0.0005
         
         return {
-          ...robot,
+          ...boat,
           location: {
-            lat: robot.location.lat + latChange,
-            lng: robot.location.lng + lngChange
+            lat: boat.location.lat + latChange,
+            lng: boat.location.lng + lngChange
           },
-          battery: Math.max(robot.battery - 0.1, 0)
+          battery: Math.max(boat.battery - 0.1, 0)
         }
       }))
     }, 2000)
@@ -61,24 +63,24 @@ export function LiveMapContent() {
 
   const handleStart = () => {
     setMissionStatus('running')
-    setRobots(prev => prev.map(robot => 
-      robot.status !== 'offline' ? { ...robot, missionStatus: 'Active' } : robot
+    setBoats(prev => prev.map(boat => 
+      boat.status !== 'offline' ? { ...boat, missionStatus: 'Active' } : boat
     ))
-    showNotification('Mission started - All robots activated')
+    showNotification('Mission started - All boats activated')
   }
 
   const handlePause = () => {
     setMissionStatus('paused')
-    showNotification('Mission paused - All robots holding position')
+    showNotification('Mission paused - All boats holding position')
   }
 
   const handleReturnToBase = () => {
     setMissionStatus('stopped')
-    setRobots(prev => prev.map(robot => ({
-      ...robot,
-      missionStatus: robot.status !== 'offline' ? 'Returning' : robot.missionStatus
+    setBoats(prev => prev.map(boat => ({
+      ...boat,
+      missionStatus: boat.status !== 'offline' ? 'Returning' : boat.missionStatus
     })))
-    showNotification('Return to base initiated - All robots returning')
+    showNotification('Return to base initiated - All boats returning')
   }
 
   const handleManualOverride = () => {
@@ -91,19 +93,19 @@ export function LiveMapContent() {
     }
   }
 
-  const handleRobotSelect = (robotId: string) => {
-    setSelectedRobot(selectedRobot === robotId ? null : robotId)
+  const handleBoatSelect = (boatId: string) => {
+    setSelectedBoat(selectedBoat === boatId ? null : boatId)
   }
 
   const handleVictimSelect = (victimId: string) => {
     setSelectedVictim(selectedVictim === victimId ? null : victimId)
   }
 
-  const assignRobotToVictim = (robotId: string, victimId: string) => {
+  const assignBoatToVictim = (boatId: string, victimId: string) => {
     setVictims(prev => prev.map(v => 
-      v.id === victimId ? { ...v, assignedRobot: robotId, status: 'En Route' as const } : v
+      v.id === victimId ? { ...v, assignedBoat: boatId, status: 'En Route' as const } : v
     ))
-    showNotification(`${robotId} assigned to rescue ${victimId}`)
+    showNotification(`${boatId} assigned to rescue ${victimId}`)
   }
 
   return (
@@ -127,26 +129,26 @@ export function LiveMapContent() {
       </div>
 
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-4 gap-4 min-h-0">
-        {/* Left Panel - Robot List */}
+        {/* Left Panel - Boat List */}
         <Card className="bg-card border-border overflow-auto">
           <CardHeader className="pb-3">
             <CardTitle className="text-foreground text-sm flex items-center gap-2">
               <Radio className="h-4 w-4 text-primary" />
               Mission Control
             </CardTitle>
-            <CardDescription>Click robot to select/track</CardDescription>
+            <CardDescription>Click boat to select/track</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {robots.map((robot) => (
+            {boats.map((boat) => (
               <div
-                key={robot.id}
-                onClick={() => handleRobotSelect(robot.id)}
+                key={boat.id}
+                onClick={() => handleBoatSelect(boat.id)}
                 className={`p-3 rounded-xl border transition-all cursor-pointer ${
-                  selectedRobot === robot.id
+                  selectedBoat === boat.id
                     ? 'border-primary bg-primary/10 ring-2 ring-primary/50'
-                    : robot.status === 'online'
+                    : boat.status === 'online'
                     ? 'border-success/30 bg-success/5 hover:border-success/50'
-                    : robot.status === 'warning'
+                    : boat.status === 'warning'
                     ? 'border-warning/30 bg-warning/5 hover:border-warning/50'
                     : 'border-border bg-secondary/30 hover:border-muted-foreground/30'
                 }`}
@@ -155,34 +157,44 @@ export function LiveMapContent() {
                   <div className="flex items-center gap-2">
                     <div
                       className={`h-2 w-2 rounded-full ${
-                        robot.status === 'online'
+                        boat.status === 'online'
                           ? 'bg-success animate-status-pulse'
-                          : robot.status === 'warning'
+                          : boat.status === 'warning'
                           ? 'bg-warning animate-status-pulse'
                           : 'bg-muted-foreground'
                       }`}
                     />
-                    <span className="font-mono text-sm font-semibold text-foreground">{robot.id}</span>
+                    <span className="font-mono text-sm font-semibold text-foreground">{boat.id}</span>
                   </div>
-                  <Badge variant={robot.mode === 'Auto' ? 'default' : 'secondary'} className="text-xs">
-                    {manualOverride ? 'Manual' : robot.mode}
+                  <Badge variant={boat.mode === 'Auto' ? 'default' : 'secondary'} className="text-xs">
+                    {manualOverride ? 'Manual' : boat.mode}
                   </Badge>
                 </div>
-                <p className="text-xs text-muted-foreground mb-2">{robot.name}</p>
+                <p className="text-xs text-muted-foreground mb-2">{boat.name}</p>
                 <div className="flex items-center gap-2 mb-2">
-                  <Battery className={`h-3 w-3 ${robot.battery < 30 ? 'text-danger' : 'text-success'}`} />
-                  <Progress value={robot.battery} className="flex-1 h-1" />
-                  <span className="text-xs text-muted-foreground">{Math.round(robot.battery)}%</span>
+                  <Battery className={`h-3 w-3 ${boat.battery < 30 ? 'text-danger' : 'text-success'}`} />
+                  <Progress value={boat.battery} className="flex-1 h-1" />
+                  <span className="text-xs text-muted-foreground">{Math.round(boat.battery)}%</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className={`${
-                    robot.missionStatus === 'Active' ? 'text-success' :
-                    robot.missionStatus === 'Returning' ? 'text-warning' :
+                    boat.missionStatus === 'Active' ? 'text-success' :
+                    boat.missionStatus === 'Returning' ? 'text-warning' :
                     'text-muted-foreground'
                   }`}>
-                    {robot.missionStatus}
+                    {boat.missionStatus}
                   </span>
-                  <span className="text-muted-foreground">{robot.speed} m/s</span>
+                  <span className="text-muted-foreground">{boat.speed} m/s</span>
+                </div>
+                <div className="mt-2 pt-2 border-t border-border">
+                  <Button 
+                    size="sm" 
+                    className="w-full gap-1.5 bg-cyan-500 text-white hover:bg-cyan-400 shadow-md shadow-cyan-500/20 font-semibold" 
+                    onClick={(e) => { e.stopPropagation(); setDetailsBoat(boat.id); }}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    View Details
+                  </Button>
                 </div>
               </div>
             ))}
@@ -202,7 +214,7 @@ export function LiveMapContent() {
               </CardTitle>
               <div className="flex items-center gap-2 text-xs">
                 <span className="flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-full bg-success" /> Robot
+                  <span className="h-2 w-2 rounded-full bg-success" /> Boat
                 </span>
                 <span className="flex items-center gap-1">
                   <span className="h-2 w-2 rounded-full bg-danger" /> Victim
@@ -216,12 +228,8 @@ export function LiveMapContent() {
           <CardContent className="flex-1 min-h-0">
             <div className="h-full rounded-xl overflow-hidden border border-border">
               <MapComponent 
-                robots={robots} 
+                boats={boats} 
                 victims={victims}
-                selectedRobot={selectedRobot}
-                selectedVictim={selectedVictim}
-                onRobotSelect={handleRobotSelect}
-                onVictimSelect={handleVictimSelect}
               />
             </div>
           </CardContent>
@@ -234,7 +242,7 @@ export function LiveMapContent() {
               <Target className="h-4 w-4 text-danger" />
               Victim Information
             </CardTitle>
-            <CardDescription>Click to select and assign robot</CardDescription>
+            <CardDescription>Click to select and assign boat</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {victims.filter(v => v.status !== 'Rescued').map((victim) => (
@@ -295,16 +303,16 @@ export function LiveMapContent() {
                     </span>
                   </div>
 
-                  {victim.assignedRobot ? (
+                  {victim.assignedBoat ? (
                     <div className="flex items-center justify-between pt-1 border-t border-border">
                       <span className="text-muted-foreground">Assigned</span>
-                      <Badge variant="outline" className="text-xs">{victim.assignedRobot}</Badge>
+                      <Badge variant="outline" className="text-xs">{victim.assignedBoat}</Badge>
                     </div>
                   ) : selectedVictim === victim.id && (
                     <div className="pt-2 border-t border-border">
-                      <p className="text-muted-foreground mb-2">Assign robot:</p>
+                      <p className="text-muted-foreground mb-2">Assign boat:</p>
                       <div className="flex flex-wrap gap-1">
-                        {robots.filter(r => r.status === 'online' && r.missionStatus !== 'Returning').map(r => (
+                        {boats.filter(r => r.status === 'online' && r.missionStatus !== 'Returning').map(r => (
                           <Button 
                             key={r.id} 
                             size="sm" 
@@ -312,7 +320,7 @@ export function LiveMapContent() {
                             className="h-6 text-xs"
                             onClick={(e) => {
                               e.stopPropagation()
-                              assignRobotToVictim(r.id, victim.id)
+                              assignBoatToVictim(r.id, victim.id)
                             }}
                           >
                             {r.id}
@@ -335,9 +343,9 @@ export function LiveMapContent() {
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-warning" />
               <span className="text-sm text-muted-foreground">Manual Override Controls</span>
-              {selectedRobot && (
+              {selectedBoat && (
                 <Badge variant="outline" className="ml-2">
-                  Controlling: {selectedRobot}
+                  Controlling: {selectedBoat}
                 </Badge>
               )}
             </div>
@@ -380,6 +388,74 @@ export function LiveMapContent() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Boat Details Dialog */}
+      <Dialog open={!!detailsBoat} onOpenChange={(open) => !open && setDetailsBoat(null)}>
+        <DialogContent className="sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <span className="font-mono">{detailsBoat}</span> — Live Status
+            </DialogTitle>
+            <DialogDescription>Real-time telemetry and camera feed</DialogDescription>
+          </DialogHeader>
+          {detailsBoat && (() => {
+            const boat = boats.find(r => r.id === detailsBoat)
+            if (!boat) return null;
+            return (
+              <div className="space-y-4">
+                {/* Camera Feed */}
+                <div className="aspect-video relative rounded-lg overflow-hidden bg-black border border-border">
+                  <img src="https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&q=80&w=800" alt="camera feed" className="object-cover w-full h-full opacity-80" />
+                  <div className="absolute top-2 left-2 flex items-center gap-1 bg-black/70 px-2 py-1 rounded text-xs font-mono text-danger">
+                    <span className="w-2 h-2 rounded-full bg-danger animate-pulse"></span> LIVE
+                  </div>
+                  <div className="absolute top-2 right-2 bg-black/70 px-2 py-1 rounded text-xs font-mono text-muted-foreground">
+                    {boat.id} · CAM-1
+                  </div>
+                  <div className="absolute bottom-2 left-2 flex flex-col gap-0.5 text-[10px] font-mono text-success bg-black/70 px-2 py-1 rounded">
+                    <span>LAT: {boat.location.lat.toFixed(6)}</span>
+                    <span>LNG: {boat.location.lng.toFixed(6)}</span>
+                    <span>ALT: 3.2m</span>
+                  </div>
+                  {/* Crosshair */}
+                  <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                    <div className="w-6 h-6 border border-white/40 rounded-full" />
+                    <div className="absolute w-[1px] h-8 bg-white/30" />
+                    <div className="absolute w-8 h-[1px] bg-white/30" />
+                  </div>
+                </div>
+
+                {/* Status grid */}
+                <div className="grid grid-cols-4 gap-3">
+                  <div className="rounded-lg bg-secondary/50 p-3 text-center">
+                    <p className="text-[10px] text-muted-foreground mb-1 flex items-center justify-center gap-1"><Cpu className="h-3 w-3" /> Status</p>
+                    <p className={`text-sm font-bold ${boat.status === 'online' ? 'text-success' : boat.status === 'warning' ? 'text-warning' : 'text-muted-foreground'}`}>{boat.status.toUpperCase()}</p>
+                  </div>
+                  <div className="rounded-lg bg-secondary/50 p-3 text-center">
+                    <p className="text-[10px] text-muted-foreground mb-1 flex items-center justify-center gap-1"><Battery className="h-3 w-3" /> Battery</p>
+                    <p className={`text-sm font-bold ${boat.battery < 30 ? 'text-danger' : 'text-foreground'}`}>{Math.round(boat.battery)}%</p>
+                  </div>
+                  <div className="rounded-lg bg-secondary/50 p-3 text-center">
+                    <p className="text-[10px] text-muted-foreground mb-1 flex items-center justify-center gap-1"><Navigation className="h-3 w-3" /> Speed</p>
+                    <p className="text-sm font-bold text-foreground">{boat.speed} m/s</p>
+                  </div>
+                  <div className="rounded-lg bg-secondary/50 p-3 text-center">
+                    <p className="text-[10px] text-muted-foreground mb-1 flex items-center justify-center gap-1"><Signal className="h-3 w-3" /> Signal</p>
+                    <p className="text-sm font-bold text-success">Strong</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-sm px-1">
+                  <span className="text-muted-foreground">Mission</span>
+                  <span className={`font-semibold ${ boat.missionStatus === 'Active' ? 'text-success' : boat.missionStatus === 'Returning' ? 'text-warning' : 'text-muted-foreground'}`}>{boat.missionStatus}</span>
+                  <span className="text-muted-foreground">Mode</span>
+                  <span className="font-semibold text-foreground">{boat.mode}</span>
+                </div>
+              </div>
+            )
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

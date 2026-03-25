@@ -1,13 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Bot, Target, Users, AlertTriangle, Play, Pause, Square, Home, Check, X } from 'lucide-react'
+import { Bot, Target, Users, AlertTriangle, Play, Pause, Square, Home, Check, X, Activity } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
-import { robots, victims, alerts } from '@/lib/mock-data'
+import { boats, victims, alerts } from '@/lib/mock-data'
 import dynamic from 'next/dynamic'
 
 const MiniMapComponent = dynamic(() => import('./mini-map-component'), {
@@ -24,9 +24,37 @@ export function DashboardContent() {
   const [missionStarted, setMissionStarted] = useState(true)
   const [isPaused, setIsPaused] = useState(false)
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'warning' | 'danger' } | null>(null)
+  const [floodPrediction, setFloodPrediction] = useState<{status: string, flood_risk: number, water_depth: number, alertLevel: string, message: string} | null>(null)
 
-  const onlineRobots = robots.filter(r => r.status === 'online').length
-  const activeMissions = robots.filter(r => r.missionStatus === 'Active').length
+  useEffect(() => {
+    // Generate 24 hours of mock sensor data to send to our Python AI model
+    const mockData = Array.from({ length: 24 }).map((_, i) => ({
+      temperature_c: 28 + Math.random() * 5,
+      rainfall_mm: Math.random() * 20,
+      river_level_m: 4 + Math.random() * 2,
+      flow_rate_m3s: 150 + Math.random() * 50,
+      turbidity_ntu: 30 + Math.random() * 20
+    }))
+    
+    // Simulate real-time higher river level values towards the end to trigger AI prediction
+    mockData[23].river_level_m = 8.5
+    
+    fetch('http://localhost:8000/api/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(mockData)
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'success') {
+        setFloodPrediction(data)
+      }
+    })
+    .catch(err => console.log("AI Model API not running locally yet", err))
+  }, [])
+
+  const onlineBoats = boats.filter(r => r.status === 'online').length
+  const activeMissions = boats.filter(r => r.missionStatus === 'Active').length
   const detectedVictims = victims.filter(v => v.status !== 'Rescued').length
   const criticalAlerts = alerts.filter(a => a.severity === 'critical').length
 
@@ -38,23 +66,23 @@ export function DashboardContent() {
   const handleStartMission = () => {
     setMissionStarted(true)
     setIsPaused(false)
-    showNotification('Mission started - All robots activated', 'success')
+    showNotification('Mission started - All boats activated', 'success')
   }
 
   const handlePauseAll = () => {
     setIsPaused(!isPaused)
-    showNotification(isPaused ? 'Robots resumed operations' : 'All robots paused', 'warning')
+    showNotification(isPaused ? 'Boats resumed operations' : 'All boats paused', 'warning')
   }
 
   const handleEmergencyStop = () => {
     setMissionStarted(false)
     setIsPaused(false)
-    showNotification('EMERGENCY STOP - All robots halted immediately', 'danger')
+    showNotification('EMERGENCY STOP - All boats halted immediately', 'danger')
   }
 
   const handleReturnToBase = () => {
     setMissionStarted(false)
-    showNotification('Return to base initiated - All robots returning', 'warning')
+    showNotification('Return to base initiated - All boats returning', 'warning')
   }
 
   return (
@@ -78,15 +106,42 @@ export function DashboardContent() {
         <p className="text-muted-foreground">Real-time overview of rescue operations</p>
       </div>
 
+      {floodPrediction && (
+        <Card className={`border-border ${floodPrediction.alertLevel === 'Danger' ? 'bg-danger/10 border-danger/50 glow-border-danger' : 'bg-warning/10 border-warning/50'}`}>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-foreground flex items-center gap-2">
+              <Activity className="h-5 w-5 text-primary" />
+              AI Flood Intelligence Model
+              <Badge variant={floodPrediction.alertLevel === 'Danger' ? 'destructive' : 'secondary'} className="ml-auto">
+                {floodPrediction.alertLevel} Risk
+              </Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-foreground mb-4">{floodPrediction.message}</p>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <span className="text-xs text-muted-foreground block mb-1">Flood Risk Probability</span>
+                <Progress value={floodPrediction.flood_risk * 100} className="h-2" />
+              </div>
+              <div>
+                <span className="text-xs text-muted-foreground block mb-1">Water Depth Forecast</span>
+                <span className="text-sm font-semibold text-foreground">{floodPrediction.water_depth} cm</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="bg-card border-border cursor-pointer hover:border-primary/50 transition-colors" onClick={() => router.push('/system')}>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Robots Online</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Boats Online</CardTitle>
             <Bot className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-foreground">{onlineRobots}/{robots.length}</div>
+            <div className="text-3xl font-bold text-foreground">{onlineBoats}/{boats.length}</div>
             <div className="flex items-center gap-2 mt-2">
               <span className="h-2 w-2 rounded-full bg-success animate-status-pulse" />
               <span className="text-xs text-muted-foreground">All systems nominal</span>
@@ -101,7 +156,7 @@ export function DashboardContent() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-foreground">{activeMissions}</div>
-            <Progress value={(activeMissions / robots.length) * 100} className="mt-2 h-1" />
+            <Progress value={(activeMissions / boats.length) * 100} className="mt-2 h-1" />
           </CardContent>
         </Card>
 
@@ -145,7 +200,7 @@ export function DashboardContent() {
           </CardHeader>
           <CardContent>
             <div className="h-64 rounded-xl overflow-hidden border border-border">
-              <MiniMapComponent robots={robots} victims={victims} />
+              <MiniMapComponent boats={boats} victims={victims} />
             </div>
             <Button 
               variant="outline" 
@@ -183,7 +238,7 @@ export function DashboardContent() {
               disabled={!missionStarted}
             >
               <Pause className="h-4 w-4" />
-              {isPaused ? 'Resume All Robots' : 'Pause All Robots'}
+              {isPaused ? 'Resume All Boats' : 'Pause All Boats'}
             </Button>
             <Button 
               variant="destructive" 

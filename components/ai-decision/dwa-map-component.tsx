@@ -9,13 +9,13 @@ export default function DwaMapComponent() {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const [velocity, setVelocity] = useState({ v: 1.8, omega: 0.3 })
 
-  const center: [number, number] = [14.5995, 120.9842]
+  const center: [number, number] = [5.4141, 100.3288]
 
-  // Obstacle positions
+  // Obstacle positions - spread wider from boat center
   const obstacles: [number, number][] = [
-    [14.6000, 120.9835],
-    [14.5988, 120.9850],
-    [14.6002, 120.9855],
+    [5.4167, 100.3263],
+    [5.4118, 100.3316],
+    [5.4160, 100.3322],
   ]
 
   // Velocity trajectory candidates (DWA samples)
@@ -33,7 +33,7 @@ export default function DwaMapComponent() {
 
     mapRef.current = L.map(mapContainerRef.current, {
       center,
-      zoom: 18,
+      zoom: 16,
       zoomControl: false,
       attributionControl: false,
       dragging: false,
@@ -68,43 +68,10 @@ export default function DwaMapComponent() {
       }).addTo(mapRef.current!)
     })
 
-    // Add velocity fan trajectories
-    const svgOverlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-    svgOverlay.setAttribute('viewBox', '0 0 100 100')
-    svgOverlay.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:600;'
 
-    trajectories.forEach(traj => {
-      const angleRad = (traj.angle - 90) * Math.PI / 180
-      const length = 30 * traj.score
 
-      // Create arc/trajectory line
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'line')
-      path.setAttribute('x1', '50')
-      path.setAttribute('y1', '50')
-      path.setAttribute('x2', `${50 + Math.cos(angleRad) * length}`)
-      path.setAttribute('y2', `${50 + Math.sin(angleRad) * length}`)
-      path.setAttribute('stroke', traj.color)
-      path.setAttribute('stroke-width', traj.score === 0.95 ? '3' : '1.5')
-      path.setAttribute('opacity', traj.score === 0.95 ? '1' : '0.6')
-      path.setAttribute('stroke-linecap', 'round')
-
-      if (traj.score === 0.95) {
-        path.setAttribute('stroke-dasharray', '4,2')
-      }
-
-      svgOverlay.appendChild(path)
-
-      // Add endpoint marker
-      const endCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-      endCircle.setAttribute('cx', `${50 + Math.cos(angleRad) * length}`)
-      endCircle.setAttribute('cy', `${50 + Math.sin(angleRad) * length}`)
-      endCircle.setAttribute('r', traj.score === 0.95 ? '3' : '2')
-      endCircle.setAttribute('fill', traj.color)
-      svgOverlay.appendChild(endCircle)
-    })
-
-    // Robot marker
-    const robotIcon = L.divIcon({
+    // Boat marker
+    const boatIcon = L.divIcon({
       className: 'custom-div-icon',
       html: `
         <div style="position:relative;">
@@ -139,11 +106,17 @@ export default function DwaMapComponent() {
       iconAnchor: [20, 20]
     })
 
-    L.marker(center, { icon: robotIcon }).addTo(mapRef.current)
+    L.marker(center, { icon: boatIcon }).addTo(mapRef.current)
 
-    // Add SVG overlay
-    const container = mapRef.current.getContainer()
-    container.appendChild(svgOverlay)
+    // Setup resize observer for map
+    const resizeObserver = new ResizeObserver(() => {
+      if (mapRef.current) {
+        mapRef.current.invalidateSize()
+      }
+    })
+    if (mapContainerRef.current) {
+      resizeObserver.observe(mapContainerRef.current)
+    }
 
     // Simulate velocity updates
     const interval = setInterval(() => {
@@ -155,6 +128,7 @@ export default function DwaMapComponent() {
 
     return () => {
       clearInterval(interval)
+      resizeObserver.disconnect()
       if (mapRef.current) {
         mapRef.current.remove()
         mapRef.current = null
@@ -169,10 +143,44 @@ export default function DwaMapComponent() {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
         }
+        @keyframes bestTraj {
+          0%, 100% { opacity: 0.7; stroke-width: 2; }
+          50% { opacity: 1; stroke-width: 4; }
+        }
+        @keyframes velPulse {
+          0%, 100% { transform: scale(1); opacity: 0.8; }
+          50% { transform: scale(1.05); opacity: 1; }
+        }
       `}</style>
       <div ref={mapContainerRef} className="h-full w-full" />
-      <div className="absolute bottom-2 left-2 text-xs font-mono text-primary bg-background/80 px-2 py-1 rounded">
-        v: {velocity.v} m/s | w: {velocity.omega} rad/s
+
+      {/* Velocity fan animation overlay */}
+      <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 600 }}>
+        <svg width="100%" height="100%" viewBox="0 0 100 100">
+          {trajectories.map((traj, idx) => {
+            const angleRad = (traj.angle - 90) * Math.PI / 180
+            const length = 30 * traj.score
+            const x2 = 50 + Math.cos(angleRad) * length
+            const y2 = 50 + Math.sin(angleRad) * length
+            return (
+              <g key={`traj-${idx}`}>
+                <line x1="50" y1="50" x2={x2} y2={y2} stroke={traj.color} 
+                  strokeWidth={traj.score === 0.95 ? '3' : '1.5'} 
+                  opacity={traj.score === 0.95 ? '0.9' : '0.6'} 
+                  strokeLinecap="round" 
+                  strokeDasharray={traj.score === 0.95 ? '4 2' : 'none'}
+                  style={traj.score === 0.95 ? { animation: 'bestTraj 1.5s ease-in-out infinite' } : {}}
+                />
+                <circle cx={x2} cy={y2} r={traj.score === 0.95 ? '3' : '2'} fill={traj.color} />
+              </g>
+            )
+          })}
+        </svg>
+      </div>
+
+      <div className="absolute bottom-2 left-2 text-xs font-mono text-primary bg-background/80 px-2 py-1 rounded"
+        style={{ animation: 'velPulse 2s ease-in-out infinite' }}>
+        v: {velocity.v} m/s | ω: {velocity.omega} rad/s
       </div>
       <div className="absolute top-2 right-2 flex items-center gap-2 bg-background/80 px-2 py-1 rounded text-xs font-mono">
         <span className="flex items-center gap-1">
@@ -181,7 +189,11 @@ export default function DwaMapComponent() {
         <span className="flex items-center gap-1">
           <span className="w-2 h-2 bg-danger rounded-full"></span> Blocked
         </span>
+        <span className="flex items-center gap-1">
+          <span className="w-2 h-2 bg-warning rounded-full"></span> Subopt
+        </span>
       </div>
     </>
   )
 }
+

@@ -12,11 +12,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { alerts, robots } from '@/lib/mock-data'
+import { alerts, boats } from '@/lib/mock-data'
 
 export function Navbar() {
   const [isConnected] = useState(true)
-  const onlineRobots = robots.filter(r => r.status === 'online').length
+  const onlineBoats = boats.filter(r => r.status === 'online').length
   const criticalAlerts = alerts.filter(a => a.severity === 'critical').length
 
   const getAlertIcon = (type: string) => {
@@ -49,23 +49,13 @@ export function Navbar() {
     <header className="h-16 border-b border-border bg-card px-6 flex items-center justify-between">
       <div className="flex items-center gap-3">
         <div className="relative">
-          <div className="h-10 w-10 rounded-xl bg-primary/20 flex items-center justify-center">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              className="h-6 w-6 text-primary"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M12 2L2 7l10 5 10-5-10-5z" />
-              <path d="M2 17l10 5 10-5" />
-              <path d="M2 12l10 5 10-5" />
-            </svg>
+          <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden">
+            <img src="/icon.png" alt="LifeSaver Logo" className="h-full w-full object-cover" />
           </div>
           <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-success animate-status-pulse" />
         </div>
         <div>
-          <h1 className="text-lg font-semibold text-foreground">LifeSaver Control</h1>
+          <h1 className="text-lg font-semibold text-foreground">LifeSaver</h1>
           <p className="text-xs text-muted-foreground">Autonomous Flood Rescue System</p>
         </div>
       </div>
@@ -114,7 +104,7 @@ export function Navbar() {
           {isConnected ? (
             <>
               <Wifi className="h-4 w-4 text-success" />
-              <span className="text-sm text-foreground">{onlineRobots}/{robots.length} Online</span>
+              <span className="text-sm text-foreground">{onlineBoats}/{boats.length} Online</span>
             </>
           ) : (
             <>

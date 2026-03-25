@@ -5,9 +5,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { floodPredictionData, floodGrowthData } from '@/lib/mock-data'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, BarChart, Bar, Legend } from 'recharts'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, BarChart, Bar, Legend, Cell } from 'recharts'
+import { useState } from 'react'
+import dynamic from 'next/dynamic'
+
+const FloodMapComponent = dynamic(() => import('./flood-map-component'), { ssr: false })
 
 export function FloodIntelligenceContent() {
+  const [selectedArea, setSelectedArea] = useState<'George Town' | 'Bayan Lepas' | 'Butterworth'>('George Town')
+
   return (
     <div className="space-y-6">
       <div>
@@ -32,8 +38,8 @@ export function FloodIntelligenceContent() {
                 +0.3m
               </span>
             </div>
-            <Progress value={60} className="mt-2 h-1" />
-            <span className="text-xs text-muted-foreground">60% of critical level</span>
+            <Progress value={60} className={`mt-2 h-1 ${60 > 80 ? '[&>div]:bg-success' : 60 > 50 ? '[&>div]:bg-warning' : '[&>div]:bg-danger'}`} />
+            <span className={`text-xs ${60 > 80 ? 'text-success' : 60 > 50 ? 'text-warning' : 'text-danger'}`}>60% of critical level</span>
           </CardContent>
         </Card>
 
@@ -103,59 +109,33 @@ export function FloodIntelligenceContent() {
         {/* Flood Risk Map */}
         <Card className="bg-card border-border">
           <CardHeader>
-            <CardTitle className="text-foreground flex items-center gap-2">
-              <Map className="h-5 w-5 text-primary" />
-              Flood Risk Map
-            </CardTitle>
-            <CardDescription>Areas with elevated flood risk</CardDescription>
+            <div className="flex items-center justify-between w-full">
+              <div className="space-y-1">
+                <CardTitle className="text-foreground flex items-center gap-2">
+                  <Map className="h-5 w-5 text-primary" />
+                  Flood Risk Map
+                </CardTitle>
+                <CardDescription>Areas with elevated flood risk</CardDescription>
+              </div>
+              <select 
+                className="bg-secondary/50 border border-border text-xs rounded-md px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                value={selectedArea}
+                onChange={(e) => setSelectedArea(e.target.value as any)}
+              >
+                <option value="George Town">George Town</option>
+                <option value="Bayan Lepas">Bayan Lepas</option>
+                <option value="Butterworth">Butterworth</option>
+              </select>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="h-64 rounded-xl bg-[#0a0f1a] border border-border relative overflow-hidden">
-              {/* Grid */}
-              <div className="absolute inset-0 opacity-20">
-                <svg className="w-full h-full">
-                  <defs>
-                    <pattern id="riskGrid" width="30" height="30" patternUnits="userSpaceOnUse">
-                      <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#1f2937" strokeWidth="0.5" />
-                    </pattern>
-                  </defs>
-                  <rect width="100%" height="100%" fill="url(#riskGrid)" />
-                </svg>
-              </div>
+              <FloodMapComponent area={selectedArea} />
 
-              {/* Risk zones */}
-              <div className="absolute top-[10%] left-[15%] w-28 h-24 bg-danger/30 border border-danger/50 rounded-lg flex items-center justify-center backdrop-blur-sm">
-                <div className="text-center">
-                  <span className="text-xs text-danger font-semibold">Zone A</span>
-                  <p className="text-xs text-danger/70">Critical</p>
-                </div>
-              </div>
-
-              <div className="absolute top-[40%] right-[20%] w-24 h-20 bg-danger/20 border border-danger/40 rounded-lg flex items-center justify-center">
-                <div className="text-center">
-                  <span className="text-xs text-danger font-semibold">Zone B</span>
-                  <p className="text-xs text-danger/70">High</p>
-                </div>
-              </div>
-
-              <div className="absolute bottom-[15%] left-[30%] w-32 h-20 bg-warning/20 border border-warning/40 rounded-lg flex items-center justify-center">
-                <div className="text-center">
-                  <span className="text-xs text-warning font-semibold">Zone C</span>
-                  <p className="text-xs text-warning/70">Moderate</p>
-                </div>
-              </div>
-
-              <div className="absolute bottom-[30%] right-[10%] w-20 h-16 bg-success/20 border border-success/40 rounded-lg flex items-center justify-center">
-                <div className="text-center">
-                  <span className="text-xs text-success font-semibold">Zone D</span>
-                  <p className="text-xs text-success/70">Low</p>
-                </div>
-              </div>
-
-              {/* Legend */}
-              <div className="absolute bottom-2 left-2 flex gap-3 text-xs">
+              {/* Legend overlay */}
+              <div className="absolute bottom-2 left-2 flex gap-3 text-xs bg-black/60 px-2 py-1 rounded">
                 <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-danger" /> Critical</span>
-                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-warning" /> Moderate</span>
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-warning" /> High / Moderate</span>
                 <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-success" /> Low</span>
               </div>
             </div>
@@ -248,10 +228,14 @@ export function FloodIntelligenceContent() {
                 />
                 <Bar
                   dataKey="area"
-                  fill="#3b82f6"
                   radius={[4, 4, 0, 0]}
                   name="Affected Area"
-                />
+                >
+                  {floodGrowthData.map((entry, index) => {
+                    const color = entry.area >= 80 ? '#ef4444' : entry.area >= 60 ? '#f97316' : entry.area >= 40 ? '#f59e0b' : '#22c55e'
+                    return <Cell key={`cell-${index}`} fill={color} />
+                  })}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
